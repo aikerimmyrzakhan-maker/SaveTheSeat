@@ -1,22 +1,23 @@
 import Link from "next/link";
 
+const linkLine = "relative pb-1 after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-white/60 after:scale-x-0 after:transition-transform after:duration-300 hover:after:scale-x-100";
 export default function Navbar() {
   return (
-    <header className="border-b border-stone-200 bg-white">
+    <header className="absolute inset-x-0 top-0 z-50">
         <nav className="flex items-center justify-between px-6 py-4 md:px-10">
-        <Link href="/" className="text-xl font-semibold text-stone-800">
-          SaveTheSeat
+        <Link href="/" className="text-xl font-semibold text-white">
+          SAVE THE SEAT
         </Link>
 
-        <div className="hidden gap-8 text-sm text-stone-600 md:flex">
-          <a href="#how-it-works" className="hover:text-stone-900">How it works</a>
-          <a href="#templates" className="hover:text-stone-900">Templates</a>
-          <a href="#pricing" className="hover:text-stone-900">Pricing</a>
+        <div className="hidden gap-10 text-base text-white md:flex">
+          <a href="#templates" className={linkLine}>Templates</a>
+          <a href="#about-us" className={linkLine}>About us</a>
+          <a href="#pricing" className={linkLine}>Pricing</a>
         </div>
 
         <Link
           href="/login"
-          className="rounded-full bg-stone-800 px-5 py-2 text-sm text-white hover:bg-stone-700"
+          className={`${linkLine} text-white py-2`}
         >
           Log in
         </Link>

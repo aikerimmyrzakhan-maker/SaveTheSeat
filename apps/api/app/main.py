@@ -8,6 +8,9 @@ app = FastAPI(title = "Save the Seat API")
 #to run the server: python -m uv run uvicorn app.main:app --reload
 #cd C:\dev\savetheseat\apps\api
 
+#to run frontend: cd apps\web
+# npm run dev
+
 origins = [
     "http://localhost:8080",
     "http://localhost:3000"
