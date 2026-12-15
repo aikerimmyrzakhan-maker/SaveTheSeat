@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AuthButton from "@/components/authButton/AuthButton";
 
 const linkLine = "relative pb-1 after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-white/60 after:scale-x-0 after:transition-transform after:duration-300 hover:after:scale-x-100";
 export default function Navbar() {
@@ -10,17 +11,12 @@ export default function Navbar() {
         </Link>
 
         <div className="hidden gap-10 text-base text-white md:flex">
-          <a href="#templates" className={linkLine}>Templates</a>
-          <a href="#about-us" className={linkLine}>About us</a>
-          <a href="#pricing" className={linkLine}>Pricing</a>
+          <a href="/templates" className={linkLine}>Templates</a>
+          <a href="/aboutUs" className={linkLine}>About us</a>
+          <a href="/pricing" className={linkLine}>Pricing</a>
         </div>
 
-        <Link
-          href="/login"
-          className={`${linkLine} text-white py-2`}
-        >
-          Log in
-        </Link>
+        <AuthButton className={`${linkLine} text-white py-2`} light />
       </nav>
     </header>
   );

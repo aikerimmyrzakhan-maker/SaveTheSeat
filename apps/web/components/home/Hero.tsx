@@ -43,7 +43,7 @@ export default function Hero() {
             Create your invitation
           </Link>
           <Link
-            href="#readyTemplate"
+            href="/#how-it-works"
             className="rounded-full border border-white px-6 py-3 text-white hover:bg-white/10"
           >
             See how it works

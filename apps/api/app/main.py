@@ -2,6 +2,9 @@ from fastapi import FastAPI
 from sqlalchemy import text
 from app.db import engine
 from fastapi.middleware.cors import CORSMiddleware
+from app.routers import auth, admin
+from app.routers import auth, admin, templates, wishlist, cart, questions, orders, invitations
+
 
 app = FastAPI(title = "Save the Seat API")
 
@@ -24,6 +27,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth.router)
+app.include_router(admin.router)
+app.include_router(templates.router)
+app.include_router(wishlist.router)
+app.include_router(cart.router)
+app.include_router(questions.router)
+app.include_router(orders.router)
+app.include_router(invitations.router)
 
 
 
