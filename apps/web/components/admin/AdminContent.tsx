@@ -83,10 +83,7 @@ export default function AdminContent() {
   }, [router]);
  
   // 2. Actions
-  async function logout() {
-    await api("/auth/logout", { method: "POST" });
-    router.push("/login");
-  }
+ 
  
   async function changeStatus(id: number, status: string) {
     const updated: Order = await api(`/admin/orders/${id}`, {
@@ -96,6 +93,23 @@ export default function AdminContent() {
     });
     // replace the old order in the list with the updated one
     setOrders(orders.map((o) => (o.id === id ? updated : o)));
+  }
+
+   async function deleteOrder(id: number) {
+    // confirm() shows the browser's OK / Cancel box and returns true or false.
+    // Deleting can't be undone, so we always ask first.
+    if (!confirm(`Delete order #${id}? Its photos and RSVPs are deleted too. This can't be undone.`)) {
+      return; // Cancel → do nothing
+    }
+    try {
+      await api(`/admin/orders/${id}`, { method: "DELETE" });
+      // keep every order EXCEPT the deleted one
+      setOrders(orders.filter((o) => o.id !== id));
+      // if its details panel was open, close it
+      if (openOrder?.id === id) setOpenOrder(null);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Could not delete the order");
+    }
   }
  
   async function setAnswered(id: number, answered: boolean) {
@@ -127,44 +141,9 @@ export default function AdminContent() {
  
   return (
     <section className="bg-[#fff8f2] px-6 pt-32 pb-20 md:px-14">
-      <div className="grid gap-8 lg:grid-cols-[240px_1fr]">
-        {/* ============ LEFT: DARK SIDEBAR ============ */}
-        <aside className="h-fit rounded-2xl bg-[#1c1917] p-4 text-[#fff8f2] lg:sticky lg:top-28">
-          <div className="flex items-center gap-3 border-b border-stone-700 px-2 pb-5 pt-2">
-            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#fff8f2] text-xl font-bold text-black">
-              {me.name.charAt(0).toUpperCase()}
-            </div>
-            <div>
-              <p className="font-bold">{me.name}</p>
-              <p className="text-xs text-stone-400">Admin</p>
-            </div>
-          </div>
- 
-          <nav className="mt-4 flex flex-col gap-1 text-[15px]">
-            <a href="#overview" className="rounded-xl bg-[#fff8f2] px-3 py-2.5 font-bold text-black">Overview</a>
-            <a href="#orders" className="flex items-center justify-between rounded-xl px-3 py-2.5 text-stone-300 hover:bg-stone-800">
-              Orders
-              {count("new") > 0 && (
-                <span className="rounded-full bg-rose-600 px-2 py-0.5 text-xs font-bold text-white">{count("new")} new</span>
-              )}
-            </a>
-            <a href="#questions" className="flex items-center justify-between rounded-xl px-3 py-2.5 text-stone-300 hover:bg-stone-800">
-              Questions
-              {openQuestions.length > 0 && (
-                <span className="rounded-full bg-rose-600 px-2 py-0.5 text-xs font-bold text-white">{openQuestions.length}</span>
-              )}
-            </a>
-            <span className="flex justify-between px-3 py-2.5 text-stone-300">
-              Customers <span>{customers}</span>
-            </span>
-          </nav>
- 
-          <button onClick={logout} className="mt-5 w-full rounded-xl border border-stone-600 py-2.5 text-sm hover:bg-stone-800">
-            Log out
-          </button>
-        </aside>
- 
-        {/* ============ RIGHT: CONTENT ============ */}
+      <div >
+        
+        {/* ============ CONTENT ============ */}
         <div id="overview">
           <p className="text-lg text-stone-600">{today}</p>
           <h1 className="mt-1 text-5xl font-bold uppercase leading-none xl:text-6xl">Admin dashboard</h1>
@@ -214,6 +193,7 @@ export default function AdminContent() {
                     <th className="px-2 py-4">Template</th>
                     <th className="px-2 py-4">Event date</th>
                     <th className="px-2 py-4">Status</th>
+                     <th className="px-2 py-4"></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -267,6 +247,17 @@ export default function AdminContent() {
                           <option value="in_progress">In progress</option>
                           <option value="done">Done</option>
                         </select>
+                      </td>
+                      <td className="px-2 py-4 text-right">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation(); // same trick as the dropdown: don't open the details panel
+                            deleteOrder(o.id);
+                          }}
+                          className="rounded-full border border-red-200 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50"
+                        >
+                          Delete
+                        </button>
                       </td>
                     </tr>
                   ))}

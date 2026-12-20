@@ -1,21 +1,22 @@
 "use client"; // the RSVP form uses useState, and smooth scrolling uses useEffect
- 
+
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Pinyon_Script, Cormorant_Garamond } from "next/font/google";
 import Reveal from "@/components/invite/Reveal";
 import { api } from "@/lib/api";
-import { type DesignProps, type InvitationData, initials, dotDate, longDate, shortDate, time12, splitPlace } from "./types";
- 
+import { type DesignProps, type InvitationData, initials, dotDate, longDate, shortDate, time12, splitPlace, photo } from "./types";
+
 // Copy into apps/web/components/invite/MidnightSatin.tsx (replace the whole file)
 // Shows the REAL couple's details (from the database) + the RSVP form saves to the API.
-// NEW: also uses their story, celebration text, dress code, parking and accommodation.
+// Also uses their story, celebration text, dress code, parking and accommodation.
+// NEW: shows the couple's own photos (from the order form). No photo for a spot → the stock photo.
 // The "Midnight Satin" invitation template (your Canva design "Wedding invitation website").
- 
+
 // ---------- Fonts ----------
 const script = Pinyon_Script({ weight: "400", subsets: ["latin"] }); // the big handwritten titles
 const serif = Cormorant_Garamond({ weight: ["400", "500", "600"], subsets: ["latin"] }); // everything else
- 
+
 // ---------- DEMO couple: shown on the template preview (/templates/midnight-satin) ----------
 const demo = {
   initials: "L & J",
@@ -45,7 +46,7 @@ const demo = {
   ],
   rsvpBy: "May 15, 2027",
 };
- 
+
 // ---------- Real couple: turn the database fields into the same shape as "demo" ----------
 // Anything the couple didn't fill in → we keep the demo text.
 function fromData(d: InvitationData): typeof demo {
@@ -83,10 +84,10 @@ function fromData(d: InvitationData): typeof demo {
     ],
   };
 }
- 
+
 // ---------- Colours (same as the Canva design) ----------
 // dark #12100e · cream background #ece5da · polaroid frame #f4f0e6 · light text #efe6d6 · gold #d6b27a
- 
+
 // Small helpers so the JSX below stays readable
 const label = "text-xs uppercase tracking-[0.3em]"; // "TOGETHER FOREVER" style
 const nav = [
@@ -96,18 +97,19 @@ const nav = [
   { href: "#details", text: "Details" },
   { href: "#rsvp", text: "RSVP" },
 ];
- 
+
 // A polaroid: cream frame, photo, thick bottom edge, soft shadow
 function Polaroid({ src, alt, width }: { src: string; alt: string; width: number }) {
   return (
     <div className="bg-[#f4f0e6] p-3 pb-10 shadow-2xl" style={{ width }}>
       <div className="relative aspect-[6/5] w-full">
-        <Image src={src} alt={alt} fill className="object-cover" sizes={`${width}px`} />
+        {/* unoptimized: the couple's photos come from the API (localhost:8000), Next shows them as they are */}
+        <Image src={src} alt={alt} fill className="object-cover" sizes={`${width}px`} unoptimized={src.startsWith("http")} />
       </div>
     </div>
   );
 }
- 
+
 // Thin line icons for the 4 detail cards
 function Icon({ name }: { name: string }) {
   const common = { width: 22, height: 22, fill: "none", stroke: "currentColor", strokeWidth: 1.3 };
@@ -119,11 +121,20 @@ function Icon({ name }: { name: string }) {
     return <svg {...common} viewBox="0 0 24 24"><path d="M3 18V8M3 13h18v5M21 13v-2a3 3 0 0 0-3-3h-7v5" /><circle cx="7" cy="10.5" r="1.5" /></svg>;
   return <svg {...common} viewBox="0 0 24 24"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11Z" /><circle cx="12" cy="10" r="2" /></svg>;
 }
- 
+
 export default function MidnightSatin({ data, slug }: DesignProps) {
   // Real couple if we got data, otherwise the demo couple
   const invitation = data ? fromData(data) : demo;
- 
+
+  // NEW: the couple's photo for each spot, or the stock photo if they didn't upload one
+  const pics = {
+    hero: photo(data, "hero", "/invite/couple.jpg"),
+    story: photo(data, "story", "/invite/bride.jpg"),
+    ceremony: photo(data, "ceremony", "/invite/chapel.jpg"),
+    celebration: photo(data, "celebration", "/invite/table.jpg"),
+    rsvp: photo(data, "rsvp", "/invite/rings.jpg"),
+  };
+
   // Smooth scrolling for the nav links, only while this page is open
   useEffect(() => {
     const html = document.documentElement;
@@ -132,13 +143,13 @@ export default function MidnightSatin({ data, slug }: DesignProps) {
       html.style.scrollBehavior = "";
     };
   }, []);
- 
+
   // ---------- RSVP form ----------
   const [attending, setAttending] = useState<"yes" | "no">("yes");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState({ name: "", email: "", adults: 1, children: 0, message: "" });
- 
+
   async function handleRsvp(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -157,17 +168,17 @@ export default function MidnightSatin({ data, slug }: DesignProps) {
     }
     setSent(true);
   }
- 
+
   const field =
     "w-full border border-stone-600 bg-white/5 px-3 py-2.5 text-[#efe6d6] placeholder:text-stone-500 focus:border-[#efe6d6] focus:outline-none";
- 
+
   // Satin background with a dark layer on top, reused in 3 sections
   const satinBg = {
     backgroundImage: "linear-gradient(rgba(18,16,14,0.55), rgba(18,16,14,0.55)), url(/invite/satin.jpg)",
     backgroundSize: "cover",
     backgroundPosition: "center",
   };
- 
+
   return (
     <div className={`${serif.className} bg-[#12100e] text-[#efe6d6]`}>
       {/* ============ HEADER (fixed, 72px high) ============ */}
@@ -181,25 +192,26 @@ export default function MidnightSatin({ data, slug }: DesignProps) {
           ))}
         </nav>
       </header>
- 
+
       {/* ============ 1. WELCOME ============ */}
       {/* scroll-mt-[72px]: when you jump here, stop 72px lower so the header doesn't cover the title */}
       <section id="home" style={satinBg} className="flex min-h-screen scroll-mt-[72px] flex-col items-center justify-center px-6 pt-28 pb-20 text-center">
         <Reveal><p className={`${label} text-[#d6b27a]`}>Together forever</p></Reveal>
-        <Reveal rotate={-5} className="mt-6"><Polaroid src="/invite/couple.jpg" alt="The couple" width={260} /></Reveal>
+        <Reveal rotate={-5} className="mt-6"><Polaroid src={pics.hero} alt="The couple" width={260} /></Reveal>
         <Reveal delay={100}>
           <h1 className={`${script.className} mt-4 text-7xl leading-tight md:text-9xl`}>{invitation.names}</h1>
         </Reveal>
         <Reveal delay={200}><p className={`${label} mt-6`}>We’re getting married!</p></Reveal>
         <Reveal delay={300}><p className="mt-4 text-xl tracking-[0.3em] text-[#d6b27a]">{invitation.date}</p></Reveal>
       </section>
- 
+
       {/* ============ 2. OUR STORY ============ */}
       <section id="story" className="scroll-mt-[72px] bg-[#ece5da] px-6 py-24 text-[#1c1917] md:px-16">
         <div className="mx-auto grid max-w-6xl items-center gap-12 md:grid-cols-2">
           <Reveal>
             <div className="relative aspect-[9/10] w-full">
-              <Image src="/invite/bride.jpg" alt="The bride" fill className="object-cover" sizes="(min-width: 768px) 50vw, 100vw" />
+              <Image src={pics.story} alt="Our story" fill className="object-cover" sizes="(min-width: 768px) 50vw, 100vw"
+                unoptimized={pics.story.startsWith("http")} />
             </div>
           </Reveal>
           <Reveal delay={150}>
@@ -209,12 +221,12 @@ export default function MidnightSatin({ data, slug }: DesignProps) {
           </Reveal>
         </div>
       </section>
- 
+
       {/* ============ 3. CEREMONY ============ */}
       <section id="ceremony" style={satinBg} className="scroll-mt-[72px] px-6 py-24 md:px-16">
         <div className="mx-auto grid max-w-6xl items-center gap-12 md:grid-cols-2">
           <Reveal rotate={5} className="justify-self-center">
-            <Polaroid src="/invite/chapel.jpg" alt="The church" width={300} />
+            <Polaroid src={pics.ceremony} alt="The church" width={300} />
           </Reveal>
           <Reveal delay={150} className="text-center">
             <h2 className={`${script.className} text-7xl md:text-8xl`}>The Ceremony</h2>
@@ -234,7 +246,7 @@ export default function MidnightSatin({ data, slug }: DesignProps) {
           </Reveal>
         </div>
       </section>
- 
+
       {/* ============ 4. CELEBRATION ============ */}
       <section id="celebration" className="scroll-mt-[72px] bg-[#ece5da] px-6 py-24 text-[#1c1917] md:px-16">
         <div className="mx-auto grid max-w-6xl items-center gap-12 md:grid-cols-2">
@@ -247,12 +259,13 @@ export default function MidnightSatin({ data, slug }: DesignProps) {
           </Reveal>
           <Reveal delay={150}>
             <div className="relative aspect-[8/7] w-full">
-              <Image src="/invite/table.jpg" alt="The dinner table" fill className="object-cover" sizes="(min-width: 768px) 50vw, 100vw" />
+              <Image src={pics.celebration} alt="The celebration" fill className="object-cover" sizes="(min-width: 768px) 50vw, 100vw"
+                unoptimized={pics.celebration.startsWith("http")} />
             </div>
           </Reveal>
         </div>
       </section>
- 
+
       {/* ============ 5. IMPORTANT DETAILS ============ */}
       <section id="details" className="scroll-mt-[72px] bg-[#12100e] px-6 py-24 md:px-16">
         <Reveal><h2 className={`${script.className} text-center text-7xl md:text-8xl`}>Important Details</h2></Reveal>
@@ -269,11 +282,11 @@ export default function MidnightSatin({ data, slug }: DesignProps) {
           ))}
         </div>
       </section>
- 
+
       {/* ============ 6. RSVP ============ */}
       <section id="rsvp" style={satinBg} className="scroll-mt-[72px] px-6 py-24 text-center">
         <Reveal rotate={-6} className="mx-auto w-fit">
-          <Polaroid src="/invite/rings.jpg" alt="Rings" width={150} />
+          <Polaroid src={pics.rsvp} alt="Rings" width={150} />
         </Reveal>
         <Reveal><h2 className={`${script.className} mt-4 text-7xl md:text-8xl`}>Kindly RSVP</h2></Reveal>
         <Reveal delay={100}>
@@ -281,7 +294,7 @@ export default function MidnightSatin({ data, slug }: DesignProps) {
             Please let us know {invitation.rsvpBy ? `by ${invitation.rsvpBy} ` : ""}if you can join us.
           </p>
         </Reveal>
- 
+
         <Reveal delay={200}>
           {sent ? (
             <p className="mx-auto mt-10 max-w-xl border border-white/20 bg-black/30 p-8 text-2xl">
@@ -297,7 +310,7 @@ export default function MidnightSatin({ data, slug }: DesignProps) {
                 <span className={`${label} text-[10px]`}>Email</span>
                 <input type="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={`${field} mt-2`} />
               </label>
- 
+
               <div className="sm:col-span-2">
                 <span className={`${label} text-[10px]`}>Will you attend?</span>
                 <div className="mt-2 flex gap-6">
@@ -311,7 +324,7 @@ export default function MidnightSatin({ data, slug }: DesignProps) {
                   </label>
                 </div>
               </div>
- 
+
               {/* Only ask how many people are coming if they're coming */}
               {attending === "yes" && (
                 <>
@@ -325,14 +338,14 @@ export default function MidnightSatin({ data, slug }: DesignProps) {
                   </label>
                 </>
               )}
- 
+
               <label className="block sm:col-span-2">
                 <span className={`${label} text-[10px]`}>Dietary requirements or message</span>
                 <textarea rows={3} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className={`${field} mt-2 resize-none`} />
               </label>
- 
+
               {error && <p className="text-center text-red-300 sm:col-span-2">{error}</p>}
- 
+
               {/* Outlined → filled cream on hover, 0.2s */}
               <button
                 className={`${label} justify-self-center border border-[#efe6d6]/70 px-8 py-3 text-[11px] transition-colors duration-200 hover:bg-[#efe6d6] hover:text-[#12100e] sm:col-span-2`}
@@ -342,10 +355,9 @@ export default function MidnightSatin({ data, slug }: DesignProps) {
             </form>
           )}
         </Reveal>
- 
+
         <Reveal><p className={`${label} mt-20 text-[11px] text-[#d6b27a]`}>We can’t wait to celebrate with you!</p></Reveal>
       </section>
     </div>
   );
 }
- 

@@ -131,7 +131,8 @@ class InvitationOut(BaseModel):             # what the invitation website needs.
     dress_code: str | None
     parking: str | None
     accommodation: str | None
-    template_slug: str | None               # "midnight-satin" → which design to show
+    template_slug: str | None
+    photos: dict[str, str] = {}     
 
 
 # ---------- RSVPs ----------
@@ -158,3 +159,12 @@ class RsvpOut(BaseModel):                   # what the couple sees in the guest 
     
 class ChangeRequestIn(BaseModel):           # what the couple writes
     text: str = Field(min_length=3, max_length=2000)
+
+
+class OrderPhotoOut(BaseModel):            # one uploaded photo (what the API sends back)
+    model_config = ConfigDict(from_attributes=True)   # lets Pydantic read it straight from the OrderPhoto row
+    id: int
+    spot: str                  # "hero", "story", ... or "extra"
+    file_path: str             # "uploads/orders/24/hero-3f9a1c2b.jpg"
+    note: str | None           # only extra photos have a note
+    created_at: datetime

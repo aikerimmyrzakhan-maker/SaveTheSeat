@@ -19,6 +19,7 @@ TEMPLATES = [
     ("Silver Years",   "silver-years",   "Anniversary", 4500, "#e9e9ec", "#44454d", False),
     ("Lavender Field", "lavender-field", "Wedding",     5900, "#ece6f4", "#5a4680", False),
     ("Midnight Satin", "midnight-satin", "Wedding",     5900, "#12100e", "#ffffff", True),
+    ("Botanical Oval",  "botanical-oval", "Wedding", 5900, "#f9f7f2", "#7a5c45", True),
 ]
 
 

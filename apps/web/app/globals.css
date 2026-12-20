@@ -19,3 +19,25 @@ body {
   color: var(--foreground);
   font-family: var(--font-serif);
 }
+
+.cart-popup {
+  animation: cart-popup-in 0.3s ease-out;
+}
+@keyframes cart-popup-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+
+.cart-popup-timer {
+  animation: cart-popup-timer 5s linear forwards;
+}
+@keyframes cart-popup-timer {
+  from { width: 100%; }
+  to   { width: 0%; }
+}
+
+
+.cart-popup:hover .cart-popup-timer {
+  animation-play-state: paused;
+}

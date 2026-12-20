@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Great_Vibes } from "next/font/google";
 import { api } from "@/lib/api";
+import CartPopup from "@/components/templates/CartPopup";
  
 const script = Great_Vibes({ weight: "400", subsets: ["latin"] });
  
@@ -40,11 +41,13 @@ const previewNames: Record<string, string> = {
   "silver-years": "25 years",
   "lavender-field": "Iva & Tom",
   "midnight-satin": "Lena & Jonas",
+  "botanical-oval": "Lea & Martin",
 };
  
 // Templates that have a real photo for the card background (from public/)
-const previewImages: Record<string, string> = {
-  "midnight-satin": "/invite/satin.jpg",
+const previewImages: Record<string, { src: string; dark: boolean }> = {
+  "midnight-satin": { src: "/invite/satin.jpg", dark: true },
+  "botanical-oval": { src: "/invite/botanical-card.jpg", dark: false },
 };
  
 // 5900 → "€59"
@@ -60,17 +63,18 @@ export default function TemplatesContent() {
   // We only need to know WHICH templates are in the wishlist/cart → keep their ids
   const [wishlistIds, setWishlistIds] = useState<number[]>([]);
   const [cartIds, setCartIds] = useState<number[]>([]);
+  const [justAdded, setJustAdded] = useState<Template | null>(null);
  
   const [selected, setSelected] = useState("All");
   const [search, setSearch] = useState("");
  
   // 1. When the page opens
   useEffect(() => {
-    
+    const featured = ["midnight-satin", "botanical-oval"];
     api("/templates").then((list: Template[]) =>
       setTemplates([
-        ...list.filter((t) => t.slug === "midnight-satin"),
-        ...list.filter((t) => t.slug !== "midnight-satin"),
+        ...list.filter((t) => featured.includes(t.slug)),
+        ...list.filter((t) => !featured.includes(t.slug)),
       ])
     );
  
@@ -101,17 +105,19 @@ export default function TemplatesContent() {
   }
  
   // 3. Cart button: same idea
-  async function toggleCart(id: number) {
-    if (!loggedIn) return router.push("/login");
- 
-    if (cartIds.includes(id)) {
-      await api(`/cart/${id}`, { method: "DELETE" });
-      setCartIds(cartIds.filter((x) => x !== id));
-    } else {
-      await api(`/cart/${id}`, { method: "POST" });
-      setCartIds([...cartIds, id]);
-    }
+ async function toggleCart(t: Template) {
+  if (!loggedIn) return router.push("/login");   // not logged in → login page, no popup
+
+  if (cartIds.includes(t.id)) {
+    await api(`/cart/${t.id}`, { method: "DELETE" });
+    setCartIds(cartIds.filter((x) => x !== t.id));
+    setJustAdded(null);                           // removed → hide popup if it was open
+  } else {
+    await api(`/cart/${t.id}`, { method: "POST" });
+    setCartIds([...cartIds, t.id]);
+    setJustAdded(t);                              // NEW: show the popup
   }
+}
  
   // 4. Chips: count the templates in each category (no more fake numbers)
   const names = ["All", "Wedding", "Baptism", "Birthday", "Engagement", "Anniversary"];
@@ -198,9 +204,11 @@ export default function TemplatesContent() {
                 style={{
                   backgroundColor: t.bg,
                                     
-                  color: image ? "#f4f0e6" : t.color,
+                  color: image?.dark ? "#f4f0e6" : t.color,
                   backgroundImage: image
-                    ? `linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.45)), url(${image})`
+                    ? image.dark
+                      ? `linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.45)), url(${image.src})`
+                      : `url(${image.src})`
                     : undefined,
                 }}
               >
@@ -249,7 +257,7 @@ export default function TemplatesContent() {
                     Preview
                   </Link>
                   <button
-                    onClick={() => toggleCart(t.id)}
+                    onClick={() => toggleCart(t)}
                     className={`flex-1 rounded-lg border-2 border-black px-3 py-2 text-sm font-bold ${
                       inCart ? "bg-white text-black" : "bg-black text-white hover:bg-stone-800"
                     }`}
@@ -267,6 +275,15 @@ export default function TemplatesContent() {
         <p className="mt-10 text-center text-lg text-stone-600">
           {templates.length === 0 ? "Loading templates…" : "No templates found. Try another word or category."}
         </p>
+      )}
+
+    {justAdded && (
+        <CartPopup
+          key={justAdded.id}
+          template={justAdded}
+         image={previewImages[justAdded.slug]?.src}
+          onClose={() => setJustAdded(null)}
+        />
       )}
     </section>
   );

@@ -1,3 +1,4 @@
+import { API_URL } from "@/lib/api";
 // Same fields as InvitationOut in the API
 export type InvitationData = {
   couple_names: string | null;
@@ -13,6 +14,7 @@ export type InvitationData = {
   dress_code: string | null;
   parking: string | null;
   accommodation: string | null;
+  photos?: Record<string, string>; 
 };
 
 export type DesignProps = {
@@ -59,4 +61,13 @@ export function splitPlace(place: string) {
   const i = place.indexOf(",");
   if (i === -1) return { name: place, address: "" };
   return { name: place.slice(0, i).trim(), address: place.slice(i + 1).trim() };
+}
+
+// The couple's photo for this spot, or the design's stock photo if they didn't upload one.
+// photo(data, "hero", "/invite/couple.jpg")
+export function photo(data: InvitationData | undefined, spot: string, stock: string) {
+  
+const path = data?.photos?.[spot];
+  
+return path ? `${API_URL}/${path}` : stock;
 }

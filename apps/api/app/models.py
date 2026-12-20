@@ -111,3 +111,16 @@ class Rsvp(Base):
     children: Mapped[int] = mapped_column(default=0)
     message: Mapped[str | None] = mapped_column(Text)         # wishes, allergies, ...
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class OrderPhoto(Base):
+    """One photo a couple uploaded for their invitation."""
+    __tablename__ = "order_photos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # which order it belongs to. If the order is deleted, its photos go too.
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), index=True)
+    spot: Mapped[str] = mapped_column(String(20))        # "hero", "story", "ceremony", "celebration", "rsvp" or "extra"
+    file_path: Mapped[str] = mapped_column(String(300))  # where the file is on disk, e.g. "uploads/orders/24/hero.jpg"
+    note: Mapped[str | None] = mapped_column(String(200))        # only for "extra": where they want it
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())

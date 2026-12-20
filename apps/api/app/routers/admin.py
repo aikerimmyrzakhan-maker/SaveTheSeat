@@ -5,7 +5,8 @@ from app.db import get_db
 from app.deps import require_admin
 from app.models import Order, Question, User
 from app.schemas import (OrderOut, OrderUpdate, QuestionOut, QuestionUpdate, UserOut)
-
+import shutil 
+from pathlib import Path
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
@@ -34,6 +35,22 @@ def update_order(order_id: int, data: OrderUpdate, db: Session = Depends(get_db)
     db.refresh(order)
     return order
 
+@router.delete("/orders/{order_id}")
+def delete_order(order_id: int, db: Session = Depends(get_db)):
+    order = db.get(Order, order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    db.delete(order)
+    db.commit()          # row is gone now (and its photos + rsvps rows, via CASCADE)
+
+    folder = Path("uploads") / "orders" / str(order_id)
+    # ignore_errors=True → no crash if this order never had photos (no folder)
+    shutil.rmtree(folder, ignore_errors=True)
+
+    # We send back a small JSON instead of "204 No Content", because your
+    # api() helper in lib/api.ts calls res.json() and an empty body would make it fail.
+    return {"ok": True}
 
 @router.get("/questions", response_model=list[QuestionOut])
 def list_questions(db: Session = Depends(get_db)):

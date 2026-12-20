@@ -1,14 +1,15 @@
 "use client";
- 
+
 // apps/web/components/admin/OrderDetails.tsx  (replace the whole file)
 // The panel that slides in when the admin clicks an order.
 // "Edit details" button → every detail becomes an input you can change and save.
-// NEW: yellow box with the couple's change request + "Mark as handled".
+// Yellow box with the couple's change request + "Mark as handled".
+// NEW: "Photos" card with the photos the couple uploaded in the order form.
 // Works for every template: name and colours come from the order's template.
- 
-import { useState } from "react";
-import { api } from "@/lib/api";
- 
+
+import { useEffect, useState } from "react";
+import { api, API_URL } from "@/lib/api";
+
 export type Order = {
   id: number;
   package: string;
@@ -32,7 +33,7 @@ export type Order = {
   user: { id: number; email: string; name: string; role: string };
   template: { id: number; name: string; slug: string; bg: string; color: string; price_cents: number } | null;
 };
- 
+
 // All the fields the admin can edit. type decides which input is shown.
 const fields = [
   { key: "couple_names", label: "Names", type: "text" },
@@ -49,13 +50,22 @@ const fields = [
   { key: "accommodation", label: "Accommodation", type: "text" },
   { key: "message", label: "Their wishes (only for you)", type: "long" },
 ] as const;
- 
+
 type FieldKey = (typeof fields)[number]["key"];
- 
+
 function niceDate(d: string) {
   return new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 }
- 
+
+// NEW: one uploaded photo (same fields as OrderPhotoOut in the API)
+type Photo = { id: number; spot: string; file_path: string; note: string | null };
+
+// NEW: "hero" → "Hero" for the little label on each photo
+const SPOT_NAMES: Record<string, string> = {
+  hero: "Hero", story: "Our Story", ceremony: "Ceremony",
+  celebration: "Celebration", rsvp: "RSVP", extra: "Extra",
+};
+
 export default function OrderDetails({
   order,
   onClose,
@@ -75,7 +85,15 @@ export default function OrderDetails({
   const [link, setLink] = useState(order.website_url ?? "");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
- 
+  const [photos, setPhotos] = useState<Photo[]>([]);       // NEW
+
+  // NEW: when the panel opens (or another order is clicked) → ask the API for this order's photos
+  useEffect(() => {
+    api(`/orders/${order.id}/photos`)
+      .then(setPhotos)
+      .catch(() => setPhotos([]));   // no photos / error → just show none
+  }, [order.id]);
+
   // One function saves anything we send. The API only changes the fields we send.
   async function send(body: object) {
     setSaving(true);
@@ -97,16 +115,16 @@ export default function OrderDetails({
       setSaving(false);
     }
   }
- 
+
   async function saveDetails() {
     // empty input → null (so dates don't get "")
     const body = Object.fromEntries(fields.map((f) => [f.key, draft[f.key].trim() || null]));
     if (await send(body)) setEditing(false);
   }
- 
+
   const t = current.template;
   const input = "mt-1 w-full rounded-lg border-2 border-stone-300 bg-white px-3 py-2 focus:border-black focus:outline-none";
- 
+
   return (
     // Dark see-through background. Clicking it closes the panel.
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
@@ -119,7 +137,7 @@ export default function OrderDetails({
           </div>
           <button onClick={onClose} className="text-3xl leading-none text-stone-500 hover:text-black">×</button>
         </div>
- 
+
         {/* Template + customer */}
         <div className="mt-6 flex gap-4 rounded-2xl bg-white p-5">
           <div
@@ -136,7 +154,7 @@ export default function OrderDetails({
             <a href={`mailto:${current.user.email}`} className="text-stone-600 underline">{current.user.email}</a>
           </div>
         </div>
- 
+
         {/* ---------- CHANGE REQUEST from the couple (only if there is one) ---------- */}
         {current.change_request && (
           <div className="mt-6 rounded-2xl border-l-4 border-amber-400 bg-amber-50 p-5">
@@ -154,7 +172,7 @@ export default function OrderDetails({
             </button>
           </div>
         )}
- 
+
         {/* ---------- DETAILS: text, or inputs when editing ---------- */}
         <div className="mt-6 rounded-2xl bg-white p-5">
           <div className="flex items-center justify-between">
@@ -165,7 +183,7 @@ export default function OrderDetails({
               </button>
             )}
           </div>
- 
+
           {fields.map((f) => (
             <div key={f.key} className="border-b border-stone-100 py-3 last:border-none">
               <p className="text-xs uppercase tracking-wider text-stone-400">{f.label}</p>
@@ -184,7 +202,7 @@ export default function OrderDetails({
               )}
             </div>
           ))}
- 
+
           {editing && (
             <div className="mt-4 flex gap-3">
               <button onClick={saveDetails} disabled={saving}
@@ -197,11 +215,39 @@ export default function OrderDetails({
             </div>
           )}
         </div>
- 
+
+        {/* ---------- NEW: PHOTOS the couple uploaded ---------- */}
+        <div className="mt-6 rounded-2xl bg-white p-5">
+          <h3 className="text-xl font-bold uppercase">Photos</h3>
+
+          {photos.length === 0 ? (
+            <p className="mt-2 text-stone-500">No photos. The stock photos are used.</p>
+          ) : (
+            photos.map((p) => (
+              <div key={p.id} className="flex items-center gap-4 border-b border-stone-100 py-3 last:border-none">
+                <img src={`${API_URL}/${p.file_path}`} alt={p.spot}
+                  className="h-16 w-20 shrink-0 rounded-lg object-cover" />
+                <div className="flex-1">
+                  <span className={`rounded-full px-2.5 py-1 text-xs font-bold uppercase ${
+                    p.spot === "extra" ? "bg-black text-white" : "bg-stone-100"}`}>
+                    {SPOT_NAMES[p.spot] ?? p.spot}
+                  </span>
+                  {p.note && <p className="mt-1.5 text-sm italic text-stone-600">&ldquo;{p.note}&rdquo;</p>}
+                </div>
+                {/* opens the full photo in a new tab → right-click "Save image as…" */}
+                <a href={`${API_URL}/${p.file_path}`} target="_blank" rel="noreferrer"
+                  className="rounded-lg border border-black px-3 py-1.5 text-sm font-bold hover:bg-black hover:text-white">
+                  Open
+                </a>
+              </div>
+            ))
+          )}
+        </div>
+
         {/* ---------- YOUR WORK: status + link ---------- */}
         <div className="mt-6 rounded-2xl bg-white p-5">
           <h3 className="text-xl font-bold uppercase">Your work</h3>
- 
+
           <label className="mt-4 block">
             <span className="text-sm font-bold uppercase">Status</span>
             <select value={status} onChange={(e) => { setStatus(e.target.value); setSaved(false); }}
@@ -211,7 +257,7 @@ export default function OrderDetails({
               <option value="done">Done</option>
             </select>
           </label>
- 
+
           <label className="mt-4 block">
             <span className="text-sm font-bold uppercase">Website link</span>
             <input value={link} onChange={(e) => { setLink(e.target.value); setSaved(false); }}
@@ -220,12 +266,12 @@ export default function OrderDetails({
               Only the part after the address, e.g. /i/lena-jonas. The couple sees it once the status is Done.
             </span>
           </label>
- 
+
           <button onClick={() => send({ status, website_url: link.trim() || null })} disabled={saving}
             className="mt-5 w-full rounded-xl bg-black py-3 font-bold text-white hover:bg-stone-800 disabled:bg-stone-400">
             {saving ? "Saving…" : saved ? "✓ Saved" : "Save"}
           </button>
- 
+
           {current.website_url && (
             <a href={current.website_url} target="_blank" className="mt-3 block text-center text-sm underline">
               Open the website ↗
@@ -236,4 +282,3 @@ export default function OrderDetails({
     </div>
   );
 }
- 

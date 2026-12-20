@@ -2,8 +2,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.db import get_db
-from app.models import Order, Rsvp
+from app.models import Order, Rsvp, OrderPhoto
 from app.schemas import InvitationOut, RsvpCreate, RsvpOut
+
 
 router = APIRouter(prefix="/invitations", tags=["invitations"])
 
@@ -21,6 +22,12 @@ def get_invitation(slug: str, db: Session = Depends(get_db)):
     order = find_order(slug, db)
     # We build the answer by hand, so we ONLY send what the website needs
     # (never the customer's email or the order message).
+    # the couple's photos: one per spot. "extra" photos are NOT here, you place those by hand.
+    
+    order_photos = db.scalars(select(OrderPhoto).where(OrderPhoto.order_id == order.id)).all()
+    
+    photos = {p.spot: p.file_path for p in order_photos if p.spot != "extra"}
+
     return InvitationOut(
         couple_names=order.couple_names,
         event_date=order.event_date,
@@ -35,6 +42,7 @@ def get_invitation(slug: str, db: Session = Depends(get_db)):
         parking=order.parking,
         accommodation=order.accommodation,
         template_slug=order.template.slug if order.template else None,
+        photos=photos
     )
 
 

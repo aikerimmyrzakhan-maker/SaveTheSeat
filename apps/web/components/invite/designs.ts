@@ -8,8 +8,11 @@
 import type { ComponentType } from "react";
 import type { DesignProps } from "./types";
 import MidnightSatin from "./MidnightSatin";
+import BotanicalOval from "./BotanicalOval";
 
 export const designs: Record<string, ComponentType<DesignProps>> = {
   "midnight-satin": MidnightSatin,
+   "botanical-oval": BotanicalOval,
   // "rose-garden": RoseGarden,
 };
+

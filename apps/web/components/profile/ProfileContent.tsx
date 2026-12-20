@@ -104,10 +104,7 @@ export default function ProfileContent() {
   }, [router]);
  
   // 2. Actions. Each one: tell the API, then update what's on the screen.
-  async function logout() {
-    await api("/auth/logout", { method: "POST" });
-    router.push("/login");
-  }
+ 
  
   async function removeFromWishlist(id: number) {
     await api(`/wishlist/${id}`, { method: "DELETE" });
@@ -138,52 +135,15 @@ export default function ProfileContent() {
   if (!user) return <p className="bg-[#fff8f2] p-8 pt-32">Loading…</p>;
  
   // 3. Values we calculate from the data
-  const initial = user.name.trim().charAt(0).toUpperCase();          // "Aikerim" → "A"
+        
   const total = cart.reduce((sum, t) => sum + t.price_cents, 0);     // add up all prices
   const inCart = (id: number) => cart.some((t) => t.id === id);      // is this template in the cart?
-  const memberSince = user.created_at
-    ? new Date(user.created_at).toLocaleDateString("en-GB", { month: "long", year: "numeric" })
-    : null;
+  
  
   return (
     <section className="bg-[#fff8f2] px-6 pt-32 pb-20 md:px-16 xl:px-20">
-      <div className="grid gap-8 lg:grid-cols-[300px_1fr]">
-        {/* ============ LEFT: PROFILE CARD ============ */}
-        <aside className="h-fit rounded-2xl bg-white p-7">
-          <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-black text-4xl font-bold text-white">
-            {initial}
-          </div>
-          <h2 className="mt-4 text-center text-2xl font-bold uppercase">{user.name}</h2>
-          <p className="mt-1 text-center text-sm text-stone-500">{user.email}</p>
-          {memberSince && (
-            <p className="mt-1 text-center text-xs text-stone-400">Member since {memberSince}</p>
-          )}
- 
-          {/* Menu: the first three jump to the sections below (#wishlist, #cart) */}
-          <nav className="mt-7 flex flex-col gap-1 border-t border-stone-100 pt-4 text-[15px]">
-            <a href="#overview" className="rounded-xl bg-black px-4 py-2.5 font-bold text-white">Overview</a>
-            <a href="#wishlist" className="flex justify-between rounded-xl px-4 py-2.5 text-stone-700 hover:bg-stone-100">
-              <span>♡ Wishlist</span><span className="text-sm text-stone-400">{wishlist.length}</span>
-            </a>
-            <a href="#cart" className="flex justify-between rounded-xl px-4 py-2.5 text-stone-700 hover:bg-stone-100">
-              <span>Cart</span><span className="text-sm text-stone-400">{cart.length}</span>
-            </a>
-            <a href="#orders" className="flex justify-between rounded-xl px-4 py-2.5 text-stone-700 hover:bg-stone-100">
-              <span>My orders</span><span className="text-sm text-stone-400">{orders.length}</span>
-            </a>
-            {/* Not built yet → greyed out */}
-            <span className="flex justify-between px-4 py-2.5 text-stone-300">
-              <span>Account settings</span><span className="text-sm">soon</span>
-            </span>
-          </nav>
- 
-          <button
-            onClick={logout}
-            className="mt-5 w-full rounded-xl border-2 border-black py-2.5 text-sm font-bold hover:bg-black hover:text-white"
-          >
-            Log out
-          </button>
-        </aside>
+      <div>
+        
  
         {/* ============ RIGHT: CONTENT ============ */}
         <div id="overview">

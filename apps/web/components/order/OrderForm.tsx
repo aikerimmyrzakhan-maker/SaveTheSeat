@@ -7,14 +7,25 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import PhotoBox from "./PhotoBox";
  
 type Template = { id: number; name: string; category: string; price_cents: number; bg: string; color: string };
- 
+
+const SPOTS = [
+  { key: "hero", name: "Hero", hint: "The big photo at the top" },
+  { key: "story", name: "Our Story", hint: "Next to your story" },
+  { key: "ceremony", name: "Ceremony", hint: "Next to church & time" },
+  { key: "celebration", name: "Celebration", hint: "Next to party place" },
+  { key: "rsvp", name: "RSVP", hint: "Above the RSVP form" },
+];
+
 export default function OrderForm({ templateId }: { templateId: number }) {
   const router = useRouter();
   const [template, setTemplate] = useState<Template | null>(null);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
+  const [photos, setPhotos] = useState<Record<string, File | null>>({});
+  const [extras, setExtras] = useState<{ file: File; note: string }[]>([]);
  
   // One state object for all fields (instead of 8 separate useStates)
   const [form, setForm] = useState({
@@ -37,7 +48,14 @@ export default function OrderForm({ templateId }: { templateId: number }) {
   function update(field: keyof typeof form, value: string) {
     setForm({ ...form, [field]: value });
   }
- 
+
+ function tooBig(f: File) {
+    if (f.size > 10 * 1024 * 1024) {
+      setError(`${f.name} is bigger than 10 MB`);
+      return true;
+    }
+    return false;
+  }
   // 1. Must be logged in. Then find the chosen template in the list.
   useEffect(() => {
     api("/auth/me")
@@ -49,6 +67,14 @@ export default function OrderForm({ templateId }: { templateId: number }) {
       })
       .catch(() => router.push("/login"));
   }, [templateId, router]);
+  async function uploadPhoto(orderId: number, spot: string, file: File, note?: string) {
+    const data = new FormData();
+    data.append("spot", spot);
+    data.append("file", file);
+    if (note) data.append("note", note);
+    // NO "Content-Type" header here! The browser sets it by itself for FormData.
+    await api(`/orders/${orderId}/photos`, { method: "POST", body: data });
+  }
  
   // 2. Send the order
   async function handleSubmit(e: React.FormEvent) {
@@ -56,7 +82,7 @@ export default function OrderForm({ templateId }: { templateId: number }) {
     setError("");
     setSending(true);
     try {
-      await api("/orders", {
+      const order = await api("/orders", { 
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -78,11 +104,19 @@ export default function OrderForm({ templateId }: { templateId: number }) {
           accommodation: form.accommodation || null,
         }),
       });
-      router.push("/profile"); // later: go to payment first
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
-      setSending(false);
-    }
+        for (const [spot, file] of Object.entries(photos))
+       {
+        if (file) await uploadPhoto(order.id, spot, file);
+          }
+          for (const extra of extras) {
+            await uploadPhoto(order.id, "extra", extra.file, extra.note);
+          }
+
+          router.push("/profile"); // later: go to payment first
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Something went wrong");
+          setSending(false);
+        }
   }
  
   const field = "mt-2 w-full rounded-xl border-2 border-stone-300 bg-white px-4 py-3 focus:border-black focus:outline-none";
@@ -172,7 +206,54 @@ export default function OrderForm({ templateId }: { templateId: number }) {
             <input placeholder="Hotel Rosewood, 5 minutes away" value={form.accommodation}
               onChange={(e) => update("accommodation", e.target.value)} className={field} />
           </label>
- 
+
+        <h2 className="mt-4 text-2xl font-bold uppercase sm:col-span-2">Your photos</h2>
+          <p className="-mt-3 text-sm text-stone-500 sm:col-span-2">
+            All optional. Add a photo to each spot on your invitation. Leave a spot empty and we use a stock photo. JPG or PNG, up to 10 MB each.
+          </p>
+
+          {/* one box per spot */}
+          <div className="grid grid-cols-2 gap-4 sm:col-span-2 md:grid-cols-3">
+            {SPOTS.map((s) => (
+              <PhotoBox key={s.key} name={s.name} hint={s.hint} file={photos[s.key]}
+                // { ...photos, [s.key]: f } = copy all photos, replace ONE spot (same trick as update())
+                onPick={(f) => { if (!tooBig(f)) setPhotos({ ...photos, [s.key]: f }); }}
+                onRemove={() => setPhotos({ ...photos, [s.key]: null })} />
+            ))}
+          </div>
+
+          {/* extra photos with a note */}
+          <div className="sm:col-span-2">
+            <span className={label}>More photos</span>{" "}
+            <span className="text-sm text-stone-500">(tell us where you&apos;d like them)</span>
+
+            {extras.map((x, i) => (
+              <div key={i} className="mt-3 flex items-center gap-3 rounded-2xl border border-stone-200 bg-white p-3">
+                <img src={URL.createObjectURL(x.file)} alt="" className="h-20 w-20 shrink-0 rounded-xl object-cover" />
+                <input placeholder="Where should this photo go?" maxLength={200} value={x.note}
+                  // change the note of photo number i, keep the others
+                  onChange={(e) => setExtras(extras.map((y, j) => (j === i ? { ...y, note: e.target.value } : y)))}
+                  className={field} />
+                <button type="button"
+                  // keep every photo EXCEPT number i  → removes it
+                  onClick={() => setExtras(extras.filter((_, j) => j !== i))}
+                  className="h-7 w-7 shrink-0 rounded-full bg-black text-sm font-bold text-white">✕</button>
+              </div>
+            ))}
+
+            {extras.length < 10 && (
+              <label className="mt-3 block cursor-pointer rounded-2xl border-2 border-dashed border-stone-300 bg-[#fffcf9] p-4 text-center text-sm hover:border-black">
+                <b>+ Add another photo</b>
+                <input type="file" accept="image/jpeg,image/png" multiple className="hidden"
+                  onChange={(e) => {
+                    const picked = Array.from(e.target.files ?? []).filter((f) => !tooBig(f));
+                    setExtras([...extras, ...picked.map((file) => ({ file, note: "" }))].slice(0, 10));
+                    e.target.value = ""; // so the same file can be picked again
+                  }} />
+              </label>
+            )}
+          </div>
+
           <label className="mt-4 sm:col-span-2">
             <span className={label}>Anything else?</span>
             <textarea rows={4} placeholder="Your story, dress code, colours you like, links to your photos…"
